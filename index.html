@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Close the Loop - agentic QA for voice agents</title>
+<style>
+  :root{
+    --ink:#12181f; --muted:#5c6b7a; --line:#dfe6ee; --bg:#f6f8fb; --card:#ffffff;
+    --accent:#1d4ed8; --accent-soft:#e8efff; --warn:#b45309; --warn-soft:#fff4e5;
+    --ok:#0f7a4d; --ok-soft:#e6f6ee; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  header{background:#0f172a;color:#e8eef7;padding:22px 26px 18px}
+  .wrap{max-width:1180px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 4px;letter-spacing:-0.01em}
+  .sub{color:#a9bad0;font-size:13.5px;margin:0}
+  .badge{display:inline-block;background:#1e293b;color:#b9cbe3;border:1px solid #334155;border-radius:999px;padding:2px 10px;font-size:11.5px;margin-top:10px;letter-spacing:.02em}
+  .strip{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 14px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:132px}
+  .stat b{display:block;font-size:20px;line-height:1.2}
+  .stat span{color:var(--muted);font-size:12px}
+  main{padding:0 26px 40px}
+  .cols{display:grid;grid-template-columns:330px 1fr;gap:16px;align-items:start}
+  @media (max-width:900px){.cols{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+  .card h2{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .calls{list-style:none;margin:0;padding:6px}
+  .calls li{padding:9px 10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .calls li:hover{background:#f1f5fb}
+  .calls li.sel{background:var(--accent-soft);outline:1px solid #c7d7ff}
+  .calls .id{font-family:var(--mono);font-size:12.5px}
+  .calls .meta{color:var(--muted);font-size:11.5px}
+  .pill{font-size:11px;border-radius:999px;padding:1px 8px;background:#eef2f7;color:#3f5064;white-space:nowrap}
+  .pill.hot{background:var(--warn-soft);color:var(--warn)}
+  .pill.zero{background:var(--ok-soft);color:var(--ok)}
+  .transcript{padding:8px 0 14px}
+  .turn{display:grid;grid-template-columns:64px 54px 1fr;gap:10px;padding:6px 14px;border-left:3px solid transparent}
+  .turn .t{font-family:var(--mono);color:#8a99aa;font-size:11.5px;padding-top:3px}
+  .turn .who{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:3px}
+  .turn.user .who{color:#0f766e}
+  .turn.bot .who{color:var(--accent)}
+  .turn.system .who{color:var(--warn)}
+  .turn.flag{background:var(--warn-soft);border-left-color:#f59e0b}
+  .turn p{margin:0}
+  .turn.system p{font-family:var(--mono);font-size:12.5px;color:#7c5a1e}
+  .flags{padding:10px 14px 16px;display:flex;flex-direction:column;gap:10px}
+  .flag{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fdfefe}
+  .flag.done{border-color:#bfe3d0;background:#f6fbf8}
+  .flag .top{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:6px}
+  .flag .type{font-family:var(--mono);font-size:12px;color:var(--accent);background:var(--accent-soft);padding:1px 8px;border-radius:6px}
+  .flag .cause{margin:0 0 8px}
+  .patch{background:#f7f9fc;border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:13.5px}
+  .patch .lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:2px}
+  .patch .before{color:#8a4b4b;text-decoration:line-through;text-decoration-color:#d8b4b4}
+  .patch .after{color:#14532d}
+  .patch .note{color:var(--muted);font-size:12.5px;margin-top:6px}
+  .actions{display:flex;gap:8px;margin-top:10px}
+  button{font:inherit;font-size:13px;border-radius:8px;padding:6px 12px;border:1px solid var(--line);background:#fff;cursor:pointer}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.ghost{color:var(--muted)}
+  button:disabled{opacity:.55;cursor:default}
+  .approved{margin-top:16px}
+  .approved ol{margin:0;padding:10px 14px 14px 32px}
+  .approved li{margin-bottom:6px;font-size:13.5px}
+  .approved .none{padding:10px 14px 14px;color:var(--muted);font-size:13.5px}
+  footer{color:var(--muted);font-size:12.5px;padding:0 26px 34px;max-width:1180px;margin:0 auto}
+  footer p{margin:6px 0}
+  a{color:var(--accent)}
+  .empty{padding:16px 14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Close the Loop</h1>
+    <p class="sub">An agentic QA engineer for production voice agents: it reads call transcripts, finds the defect, says why, and proposes the smallest patch for a human to approve.</p>
+    <span class="badge">Demo data: 7 synthetic calls, no customer data</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="strip">
+    <div class="stat"><b id="s-calls">0</b><span>calls read</span></div>
+    <div class="stat"><b id="s-flags">0</b><span>flags raised</span></div>
+    <div class="stat"><b id="s-types">0</b><span>detector types hit</span></div>
+    <div class="stat"><b id="s-approved">0</b><span>patches approved</span></div>
+  </div>
+
+  <div class="cols">
+    <section class="card">
+      <h2>Calls</h2>
+      <ul class="calls" id="callList"></ul>
+    </section>
+
+    <section class="card" id="detail">
+      <h2 id="detailTitle">Select a call</h2>
+      <div id="detailBody" class="empty">Pick a call on the left to read the transcript and its flags.</div>
+    </section>
+  </div>
+
+  <section class="card approved">
+    <h2>Approved patches</h2>
+    <div id="approvedBox"></div>
+  </section>
+</main>
+
+<footer>
+  <p><b>What this is:</b> deterministic detectors over transcripts, with a written cause and a proposed prompt patch for each flag. Approving a patch records it in this browser; nothing is deployed from this page.</p>
+  <p><b>What it does not do:</b> no live traffic, no model calls, no automatic rollout, no scoring of calls. The seven calls are synthetic and written for this demo to reproduce real failure patterns.</p>
+  <p>Built for MeetAndHack 2026, Agentic AI track. Source: this page plus <span style="font-family:var(--mono)">data.js</span> and <span style="font-family:var(--mono)">detectors.js</span>.</p>
+</footer>
+
+<script src="data.js"></script>
+<script src="detectors.js"></script>
+<script>
+(function () {
+  const CALLS = window.CALLS || [];
+  const flags = window.Detectors.detectAll(CALLS);
+  const byCall = {};
+  flags.forEach(function (f) { (byCall[f.callId] = byCall[f.callId] || []).push(f); });
+
+  const store = {
+    key: "close-the-loop-approved",
+    get: function () { try { return JSON.parse(localStorage.getItem(this.key) || "[]"); } catch (e) { return []; } },
+    set: function (v) { try { localStorage.setItem(this.key, JSON.stringify(v)); } catch (e) {} }
+  };
+  let approved = store.get();
+
+  const callList = document.getElementById("callList");
+  const detail = document.getElementById("detail");
+  const detailTitle = document.getElementById("detailTitle");
+  const detailBody = document.getElementById("detailBody");
+  const approvedBox = document.getElementById("approvedBox");
+
+  document.getElementById("s-calls").textContent = CALLS.length;
+  document.getElementById("s-flags").textContent = flags.length;
+  document.getElementById("s-types").textContent = Object.keys(window.Detectors.summarise(flags)).length;
+  document.getElementById("s-approved").textContent = approved.length;
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  CALLS.forEach(function (c) {
+    const n = (byCall[c.id] || []).length;
+    const li = document.createElement("li");
+    li.dataset.id = c.id;
+    li.innerHTML = '<span><span class="id">' + esc(c.id) + '</span><br><span class="meta">' +
+      esc(c.language) + ' · ' + esc(c.version) + ' · ' + c.duration_s + 's</span></span>' +
+      '<span class="pill ' + (n ? 'hot' : 'zero') + '">' + (n ? n + ' flags' : 'clean') + '</span>';
+    li.addEventListener("click", function () { selectCall(c.id); });
+    callList.appendChild(li);
+  });
+
+  function selectCall(id) {
+    Array.prototype.forEach.call(callList.children, function (li) {
+      li.classList.toggle("sel", li.dataset.id === id);
+    });
+    const call = CALLS.filter(function (c) { return c.id === id; })[0];
+    const callFlags = byCall[id] || [];
+    const flaggedTurns = {};
+    callFlags.forEach(function (f) { f.turns.forEach(function (i) { flaggedTurns[i] = true; }); });
+
+    detailTitle.textContent = call.id + " · " + call.language + " · " + call.version + " · " +
+      call.duration_s + "s · ended: " + call.end_reason.replace(/_/g, " ");
+
+    let html = '<div class="transcript">';
+    call.turns.forEach(function (t, i) {
+      html += '<div class="turn ' + t.who + (flaggedTurns[i] ? ' flag' : '') + '">' +
+        '<span class="t">' + t.t.toFixed(1) + 's</span>' +
+        '<span class="who">' + t.who + '</span>' +
+        '<p>' + esc(t.text) + '</p></div>';
+    });
+    html += '</div>';
+
+    if (!callFlags.length) {
+      html += '<div class="flags"><div class="empty">No detector fired on this call. That is the honest result: a clean call stays clean.</div></div>';
+    } else {
+      html += '<div class="flags">';
+      callFlags.forEach(function (f) {
+        const isDone = approved.indexOf(f.id) !== -1;
+        html += '<div class="flag' + (isDone ? ' done' : '') + '">' +
+          '<div class="top"><span class="type">' + esc(f.type) + '</span>' +
+          '<span class="meta" style="color:#5c6b7a;font-size:12px">confidence: ' + esc(f.confidence) +
+          ' · turns ' + f.turns.map(function (i) { return i + 1; }).join(', ') + '</span></div>' +
+          '<p class="cause">' + esc(f.cause) + '</p>' +
+          '<div class="patch"><span class="lbl">Proposed patch · ' + esc(f.patch.title) + '</span>' +
+          '<div><span class="before">' + esc(f.patch.before) + '</span></div>' +
+          '<div class="after">' + esc(f.patch.after) + '</div>' +
+          '<div class="note">' + esc(f.patch.note) + '</div></div>' +
+          '<div class="actions">' +
+          (isDone
+            ? '<button class="ghost" data-reject="' + esc(f.id) + '">Approved, undo</button>'
+            : '<button class="primary" data-approve="' + esc(f.id) + '">Approve patch</button>') +
+          '<button class="ghost" data-copy="' + esc(f.id) + '">Copy patch text</button>' +
+          '</div></div>';
+      });
+      html += '</div>';
+    }
+    detailBody.innerHTML = html;
+    detailBody.className = "";
+
+    Array.prototype.forEach.call(detailBody.querySelectorAll("[data-approve]"), function (b) {
+      b.addEventListener("click", function () { setApproved(b.dataset.approve, true); });
+    });
+    Array.prototype.forEach.call(detailBody.querySelectorAll("[data-reject]"), function (b) {
+      b.addEventListener("click", function () { setApproved(b.dataset.reject, false); });
+    });
+    Array.prototype.forEach.call(detailBody.querySelectorAll("[data-copy]"), function (b) {
+      b.addEventListener("click", function () {
+        const f = flags.filter(function (x) { return x.id === b.dataset.copy; })[0];
+        const text = f.patch.after;
+        if (navigator.clipboard) { navigator.clipboard.writeText(text); }
+        b.textContent = "Copied";
+        setTimeout(function () { b.textContent = "Copy patch text"; }, 1400);
+      });
+    });
+  }
+
+  function setApproved(id, on) {
+    if (on) { if (approved.indexOf(id) === -1) approved.push(id); }
+    else { approved = approved.filter(function (x) { return x !== id; }); }
+    store.set(approved);
+    document.getElementById("s-approved").textContent = approved.length;
+    renderApproved();
+    const sel = callList.querySelector("li.sel");
+    if (sel) selectCall(sel.dataset.id);
+  }
+
+  function renderApproved() {
+    if (!approved.length) {
+      approvedBox.innerHTML = '<div class="none">Nothing approved yet. Approving a patch here records the decision; it does not deploy anything.</div>';
+      return;
+    }
+    let html = '<ol>';
+    approved.forEach(function (id) {
+      const f = flags.filter(function (x) { return x.id === id; })[0];
+      if (!f) return;
+      html += '<li><b>' + esc(f.patch.title) + '</b> <span class="meta" style="color:#5c6b7a">(' +
+        esc(f.callId) + ' · ' + esc(f.type) + ')</span><br><span style="color:#14532d">' + esc(f.patch.after) + '</span></li>';
+    });
+    html += '</ol>';
+    approvedBox.innerHTML = html;
+  }
+
+  renderApproved();
+  selectCall(CALLS[0].id);
+})();
+</script>
+</body>
+</html>
